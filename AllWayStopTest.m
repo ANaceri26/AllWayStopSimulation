@@ -44,6 +44,39 @@ classdef AllWayStopTest < matlab.unittest.TestCase
             testCase.verifyEqual(R.nStopViolations, 0);
         end
 
+        function roadRunnerExportMatchesSimulation(testCase)
+            % Needs no RoadRunner: checks the replay files written by aws_export_roadrunner.
+            [cars, peds, P] = aws_scenario('pedestrian');
+            R = aws_simulate(P, cars, peds);
+            R.name = 'pedestrian';
+            folder = tempname;
+            testCase.addTeardown(@() rmdir(folder, 's'));
+            aws_export_roadrunner(R, folder);
+            testCase.verifyTrue(isfile(fullfile(folder, 'intersection.xodr')));
+            actors = readtable(fullfile(folder, 'actors.csv'), 'TextType', 'string', 'Delimiter', ',');
+            testCase.verifyEqual(height(actors), numel(cars) + numel(peds));
+            for k = 1:height(actors)
+                M = readmatrix(fullfile(folder, actors.file(k)));
+                testCase.verifyEqual(size(M, 2), 7);
+                testCase.verifyTrue(all(isfinite(M), 'all'), actors.file(k));
+                testCase.verifyTrue(all(diff(M(:, 1)) > 0), 'time must strictly increase');
+                testCase.verifyEqual(M(1, 1), 0);
+                testCase.verifyEqual(M(end, 1), R.t(end), 'AbsTol', 1e-9);
+                if actors.kind(k) ~= "pedestrian"
+                    i  = sscanf(char(actors.file(k)), 'car%d.csv');
+                    on = ~isnan(R.X(:, i));
+                    [tf, row] = ismember(round(R.t(on)*1e4), round(M(:, 1)*1e4));
+                    testCase.verifyTrue(all(tf));
+                    testCase.verifyEqual(M(row, 2), R.X(on, i), 'AbsTol', 1e-5);
+                    testCase.verifyEqual(M(row, 3), R.Y(on, i), 'AbsTol', 1e-5);
+                    testCase.verifyEqual(M(row, 5), R.YAW(on, i), 'AbsTol', 1e-5);
+                    grid = ismember(round(M(:, 1)*1e4), round(R.t*1e4));   % skip the 1 ms jump rows
+                    off  = grid & ~ismember(round(M(:, 1)*1e4), round(R.t(on)*1e4));
+                    testCase.verifyGreaterThanOrEqual(M(off, 2), 1000, 'off-stage parking');
+                end
+            end
+        end
+
         function pathsAreContinuous(testCase, movement)
             P = aws_params();
             for a = 0:3

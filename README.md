@@ -6,7 +6,7 @@ MATLAB simulation of autonomous cars negotiating a four-way stop. Each car follo
 
 ## Requirements
 
-MATLAB R2024a, no toolboxes. `view_in_drivingScenario` is optional and needs Automated Driving Toolbox.
+MATLAB R2024a, no toolboxes. `view_in_drivingScenario` is optional and needs Automated Driving Toolbox. The 3-D replay needs RoadRunner + RoadRunner Scenario (see below).
 
 ## Usage
 
@@ -17,6 +17,7 @@ run_all_tests                  % PASS/FAIL table for every scenario
 runtests('AllWayStopTest')     % same checks as unit tests
 run_montecarlo                 % delay vs traffic volume and sensor quality
 demo_nn_surrogate              % neural network trained to predict intersection delay
+aws_export_roadrunner('all')   % RoadRunner replay files for every scenario
 ```
 
 ## Scenarios
@@ -63,3 +64,32 @@ aws_report(R);
 ```
 
 `approach`: 0 South, 1 East, 2 North, 3 West.
+
+## 3-D replay in RoadRunner
+
+Plays a MATLAB run back in RoadRunner as recorded trajectories. The decisions are still made in MATLAB; RoadRunner only draws them.
+
+```matlab
+aws_export_roadrunner('queue')     % or 'pedestrian', 'runner', ..., 'all'
+```
+
+This writes `roadrunner/<scenario>/`:
+
+| File | Contents |
+|---|---|
+| `intersection.xodr` | four-way stop, one lane each way, stop signs, crosswalks (OpenDRIVE 1.4) |
+| `car01.csv` ... `ped01.csv` | `time,x,y,z,yaw,pitch,roll` per step (s, m, rad), vehicle centre |
+| `actors.csv` | which file is which actor, its kind and colour |
+| `replay_info.txt` | entry order, minimum separation, duration |
+
+Each CSV covers the whole run. Before a car appears and after it leaves, it waits off-stage at x >= 1000 m. Cars are 4.5 x 1.8 m in MATLAB. If RoadRunner's car model is positioned from the rear axle, pass the offset: `aws_export_roadrunner('queue', '', 1.4)`.
+
+**Automatic import** (needs Automated Driving Toolbox):
+
+```matlab
+rr = import_aws_roadrunner('C:\RR\DrivingSims3D', 'C:\Program Files\RoadRunner R2024a', 'queue');
+```
+
+**Manual import:** in Scene Editing, File > Import > OpenDRIVE `intersection.xodr` (keep the original coordinates). In Scenario Editing, import each CSV as CSV Trajectory. For `ped01.csv`, change the actor's asset to a pedestrian (Citizen_Male).
+
+`roadrunner/make_intersection_xodr.py` regenerates the road and checks that every car path stays on the asphalt (Python 3, standard library only).
