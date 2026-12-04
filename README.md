@@ -87,7 +87,7 @@ Each CSV covers the whole run. Before a car appears and after it leaves, it wait
 **Automatic import** (needs Automated Driving Toolbox):
 
 ```matlab
-rr = import_aws_roadrunner('C:\RR\DrivingSims3D', 'C:\Program Files\RoadRunner R2024a', 'queue');
+rr = import_aws_roadrunner('C:\Users\uwinrover\Documents\Projects\DrivingSims3D\RoadRunner', 'C:\Program Files\RoadRunner\R2026b', 'queue');
 ```
 
 **Manual import:** in Scene Editing, File > Import > OpenDRIVE `intersection.xodr` (keep the original coordinates). In Scenario Editing, import each CSV as CSV Trajectory. For `ped01.csv`, change the actor's asset to a pedestrian (Citizen_Male).
