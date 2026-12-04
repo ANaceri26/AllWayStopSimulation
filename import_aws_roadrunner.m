@@ -1,6 +1,6 @@
 function rr = import_aws_roadrunner(projectFolder, installationFolder, name, originOffset)
 %IMPORT_AWS_ROADRUNNER  Build a RoadRunner scene + scenario for one all-way-stop run.
-%   rr = import_aws_roadrunner('C:\Users\uwinrover\Documents\Projects\DrivingSims3D\RoadRunner', 'C:\Program Files\RoadRunner\R2026b', 'queue')
+%   rr = import_aws_roadrunner('C:\Users\uwinrover\Documents\Projects\DrivingSims3D\RoadRunner', 'C:\Program Files\RoadRunner\R2026b\roadrunner', 'queue')
 %   Requires RoadRunner + RoadRunner Scenario; the MATLAB API needs Automated Driving Toolbox.
 %   projectFolder must be an existing RoadRunner project (create it in RoadRunner first).
 %   Pass an open roadrunner object as projectFolder to reuse a running session.
