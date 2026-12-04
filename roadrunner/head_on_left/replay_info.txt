@@ -1,0 +1,12 @@
+All-way stop - RoadRunner replay
+Scenario: head_on_left
+MATLAB: 2026b
+Duration: 19.15 s, step 0.050 s
+Cars: 2 (runners: 0), pedestrians: 0
+Entry order: [2  1]
+Minimum separation in MATLAB (car bodies 4.5 x 1.8 m): 1.70 m
+Collision steps: 0, false starts: 0
+Positions: vehicle centre shifted back by 0.00 m (originOffset). Yaw: radians, CCW from +X.
+Parked actors wait off-stage at x >= 1000 m.
+Import intersection.xodr (OpenDRIVE, keep coordinates), then each CSV as CSV Trajectory.
+This is prerecorded playback, not live controller execution.

@@ -1,0 +1,5 @@
+file,name,kind,color,tStart,tEnd
+car01.csv,Car01_WR,car,#2584e5,0,18.5
+car02.csv,Car02_SS,car,#2584e5,2.5,21.55
+car03.csv,Car03_NL,car,#2584e5,3,26.8
+ped01.csv,Ped01,pedestrian,#2ca02c,7.5,17.85
