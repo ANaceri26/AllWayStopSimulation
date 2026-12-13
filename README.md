@@ -1,30 +1,64 @@
-# All-Way Stop Simulation
+# Who goes first at a four-way stop?
 
-MATLAB simulation of autonomous cars negotiating a four-way stop. Each car follows the same right-of-way rules, and every scenario is checked automatically for collisions, rule violations and gridlock.
+Three cars approach the intersection. One driver starts turning right as a pedestrian steps into the crossing. Watch the turning car slow down, then finish its turn after the pedestrian clears its path.
 
-![demo](demo.gif)
+[![A pedestrian crossing in front of a turning car in RoadRunner](previews/crossing.png)](previews/PedestrianCrossing.mp4)
 
-## Requirements
+**[Watch the 1080p RoadRunner video](previews/PedestrianCrossing.mp4)** | [See the full crossing from above](previews/pedestrian.gif)
 
-MATLAB R2024a, no toolboxes. `view_in_drivingScenario` is optional and needs Automated Driving Toolbox. The 3-D replay needs RoadRunner + RoadRunner Scenario (see below).
+The video follows the turning car for 10 seconds. The overhead animation shows all 26.8 seconds, including the approach. If GitHub opens a file page, select **Download raw file** to play the MP4.
 
-## Usage
+[Watch the 12-car queue](previews/queue.gif) | [Watch a car run the stop sign](previews/runner.gif) | [See the original MATLAB view](demo.gif)
+
+## Run the crossing yourself
+
+1. On GitHub, choose **Code > Download ZIP**. Extract the ZIP.
+2. Open MATLAB. Set **Current Folder** to the folder that contains `run_demo.m`.
+3. Paste the command below into the Command Window and press Enter.
 
 ```matlab
-run_demo                       % pick a scenario from a list
-run_demo('queue', '3d')        % 12 cars, mixed turns, 3-D view
-run_all_tests                  % PASS/FAIL table for every scenario
-runtests('AllWayStopTest')     % same checks as unit tests
-run_montecarlo                 % delay vs traffic volume and sensor quality
-demo_nn_surrogate              % neural network trained to predict intersection delay
-aws_export_roadrunner('all')   % RoadRunner replay files for every scenario
+run_demo('pedestrian', '3d')
 ```
 
-## Scenarios
+At 7.5 seconds the pedestrian starts walking. Watch the turning car and the car waiting on the south side. The whole simulation lasts 26.8 seconds. Run `run_demo` without arguments to pick a different case or switch to the overhead view.
+
+The main simulation needs only MATLAB. The project ran in R2024a and R2026b. RoadRunner is optional.
+
+## What the tests showed
+
+On an ASUS V16 running Windows 11 and MATLAB R2026b, **34 of 34 traffic tests** and **33 of 33 unit tests** passed. The tests include drivers who break the rules, uncertain sensor readings, random arrivals and a check that the exported positions match the simulation.
+
+| Scenario | Cars | Closest distance between cars | Collisions |
+|---|---:|---:|---:|
+| [Pedestrian crossing](roadrunner/pedestrian/replay_info.txt) | 3 | 1.02 m | 0 |
+| [Queue](roadrunner/queue/replay_info.txt) | 12 | 1.23 m | 0 |
+| [Stop sign violation](roadrunner/runner/replay_info.txt) | 4 | 1.70 m | 0 |
+
+To repeat both checks, run these commands. The first prints a table. The second stops with an error if any unit test fails.
+
+```matlab
+run_all_tests
+assertSuccess(runtests('AllWayStopTest'))
+```
+
+## Record the pedestrian crossing in RoadRunner
+
+The 3D recording uses the same car and pedestrian positions as the MATLAB simulation. The camera follows the car turning right toward the south exit.
+
+1. Use MATLAB, Automated Driving Toolbox, RoadRunner and RoadRunner Scenario R2026b.
+2. Create a RoadRunner project with **Base + Add-ons and Scenarios**. Remember its folder and close RoadRunner.
+3. In MATLAB, run `record_pedestrian` and select that project folder. If RoadRunner is installed elsewhere, pass its installation folder to `record_pedestrian` in parentheses and single quotes.
+4. When MATLAB prints **Recording saved**, open the newest folder under `recordings`. The clip is called `PedestrianCrossing.mp4`. The full export and sample images are in `Originals`.
+
+The clip covers 7.50 to 17.85 seconds of the original run. All three cars and the pedestrian are present throughout. To import the full run or another scenario, see [RoadRunner setup](ROADRUNNER_README.md).
+
+## Explore the other cases
+
+Replace `pedestrian` in the first command with any name below.
 
 | Name | What it tests |
 |---|---|
-| `single` | full stop, dwell, go |
+| `single` | stop, wait, then go |
 | `fifo` | first to stop goes first |
 | `tie_right` | simultaneous stop, car on the right goes first |
 | `head_on_left` | head-on tie, left turn yields |
@@ -32,24 +66,39 @@ aws_export_roadrunner('all')   % RoadRunner replay files for every scenario
 | `deadlock4` | four simultaneous arrivals, patience timer breaks the tie |
 | `queue` | three cars per approach |
 | `pedestrian` | pedestrian enters the crosswalk mid-turn |
-| `runner` | human driver runs the sign, AVs hold |
+| `runner` | human driver runs the sign, other cars wait |
 | `false_start` | noisy sensors, two cars start together and one backs off |
 | `rush_hour` | random traffic |
 
-## Decision rules
+## How the cars decide
 
-Every 50 ms each car:
+Every 0.05 seconds, each car checks who has stopped, whose paths would cross and whether anyone is walking into its lane. Cars normally go in stop order. A tie goes to the car on the right, and a left turn waits for oncoming traffic. Cars can move together if their paths do not cross. When all four cars are waiting, a timer breaks the tie.
 
-1. Stops at the line and waits `P.dwell`
-2. Won't enter while a conflicting car is in the intersection
-3. Won't enter if a conflicting car is approaching too fast to stop
-4. Won't enter if a pedestrian is on, or about to be on, its path
-5. Goes in stop order, ties go to the car on the right, head-on ties make the left turn yield
-6. Breaks four-way deadlocks with a patience timer
+Set `P.v2x = true` to let cars share their exact stop times or `false` to estimate them from sensors. `P.sensorSigma` controls how uncertain those estimates are.
 
-Conflicts between movements are computed from path geometry. Each car also has an emergency braking layer for anything on its path.
+| Try this | MATLAB command |
+|---|---|
+| Compare waiting times as traffic gets heavier | `run_montecarlo` |
+| Train a model to predict waiting time | `demo_nn_surrogate` |
+| Export the roads and movements for all 11 scenarios | `aws_export_roadrunner('all')` |
 
-`P.v2x = true` means cars share exact stop times. With `false`, each car estimates the others from noisy sensors (`P.sensorSigma`).
+## What happens when traffic builds up
+
+I ran the same random traffic three ways. In one, the cars share their exact stop times (V2X). In the other two, they guess from sensors that are a little off or very off.
+
+![Average delay and false starts as traffic gets heavier](previews/delay-results.png)
+
+All 48 runs finished with no collisions and no gridlock. Cars that shared their stop times never had a false start. Cars using sensors had five. In the heaviest traffic, sharing stop times cut the average delay from 26.4 s to 23.7 s compared with the worst sensors. At medium traffic the sensor cars were slightly quicker.
+
+## Predicting the delay
+
+A small neural network learns the average delay from 120 simulated runs. It was then tested on 30 runs it had not seen.
+
+![Training, accuracy and predicted delay](previews/neural-network-results.png)
+
+It was off by about 1.6 s on the new runs (R² of 0.94). One prediction takes about 10 microseconds, compared with 0.48 s for a full simulation.
+
+[See the full MATLAB output](previews/matlab-output.png)
 
 ## Custom scenario
 
@@ -63,33 +112,4 @@ aws_play(R, struct('view', '3d'));
 aws_report(R);
 ```
 
-`approach`: 0 South, 1 East, 2 North, 3 West.
-
-## 3-D replay in RoadRunner
-
-Plays a MATLAB run back in RoadRunner as recorded trajectories. The decisions are still made in MATLAB; RoadRunner only draws them.
-
-```matlab
-aws_export_roadrunner('queue')     % or 'pedestrian', 'runner', ..., 'all'
-```
-
-This writes `roadrunner/<scenario>/`:
-
-| File | Contents |
-|---|---|
-| `intersection.xodr` | four-way stop, one lane each way, stop signs, crosswalks (OpenDRIVE 1.4) |
-| `car01.csv` ... `ped01.csv` | `time,x,y,z,yaw,pitch,roll` per step (s, m, rad), vehicle centre |
-| `actors.csv` | which file is which actor, its kind and colour |
-| `replay_info.txt` | entry order, minimum separation, duration |
-
-Each CSV covers the whole run. Before a car appears and after it leaves, it waits off-stage at x >= 1000 m. Cars are 4.5 x 1.8 m in MATLAB. If RoadRunner's car model is positioned from the rear axle, pass the offset: `aws_export_roadrunner('queue', '', 1.4)`.
-
-**Automatic import** (needs Automated Driving Toolbox):
-
-```matlab
-rr = import_aws_roadrunner('C:\Users\uwinrover\Documents\Projects\DrivingSims3D\RoadRunner', 'C:\Program Files\RoadRunner\R2026b\roadrunner', 'queue');
-```
-
-**Manual import:** in Scene Editing, File > Import > OpenDRIVE `intersection.xodr` (keep the original coordinates). In Scenario Editing, import each CSV as CSV Trajectory. For `ped01.csv`, change the actor's asset to a pedestrian (Citizen_Male).
-
-`roadrunner/make_intersection_xodr.py` regenerates the road and checks that every car path stays on the asphalt (Python 3, standard library only).
+Approaches 0, 1, 2 and 3 mean south, east, north and west. Use `L`, `S` or `R` to turn left, go straight or turn right.
